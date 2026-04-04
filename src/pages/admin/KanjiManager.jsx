@@ -1,6 +1,6 @@
 import { useState, useMemo } from 'react';
 import Layout from '../../components/Layout';
-import { GRADE4_KANJI } from '../../data/kanjiVG';
+import { GRADE4_KANJI } from '../../data/kanjiData';
 import { useConfig } from '../../hooks/useFirestore';
 
 export default function KanjiManager() {
@@ -22,7 +22,7 @@ export default function KanjiManager() {
   };
 
   const selectAll = () => {
-    setSelected(new Set(GRADE4_KANJI.map(k => k.character)));
+    setSelected(new Set(GRADE4_KANJI.map(k => k.a)));
   };
 
   const clearAll = () => {
@@ -82,15 +82,15 @@ export default function KanjiManager() {
           <div className="flex flex-wrap gap-1">
             {GRADE4_KANJI.map(k => (
               <button
-                key={k.character}
-                onClick={() => toggleKanji(k.character)}
+                key={k.a}
+                onClick={() => toggleKanji(k.a)}
                 className={`w-11 h-11 flex items-center justify-center rounded border text-lg font-bold transition-all ${
-                  selected.has(k.character)
+                  selected.has(k.a)
                     ? 'bg-blue-500 text-white border-blue-600'
                     : 'bg-white text-gray-700 border-gray-200 hover:border-blue-300'
                 }`}
               >
-                {k.character}
+                {k.a}
               </button>
             ))}
           </div>

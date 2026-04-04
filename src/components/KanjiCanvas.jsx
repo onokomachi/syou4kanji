@@ -1,17 +1,61 @@
-import { useRef, useState, useCallback, useEffect } from 'react';
+import { useRef, useState, useCallback, useEffect, useImperativeHandle, forwardRef } from 'react';
 
-export default function KanjiCanvas({
-  width = 300,
-  height = 300,
-  guideStrokes = null,
-  onStrokesComplete,
-  showGuide = false,
-  readOnly = false,
-}) {
+const KanjiCanvas = forwardRef(function KanjiCanvas({
+  size = 300,
+  onDrawChange,
+  disabled = false,
+}, ref) {
   const canvasRef = useRef(null);
   const [isDrawing, setIsDrawing] = useState(false);
   const [strokes, setStrokes] = useState([]);
   const [currentStroke, setCurrentStroke] = useState([]);
+
+  // 親からclear/getImageを呼べるようにする
+  useImperativeHandle(ref, () => ({
+    clear() {
+      setStrokes([]);
+      setCurrentStroke([]);
+    },
+    hasContent() {
+      return strokes.length > 0;
+    },
+    // Canvas内容をbase64 PNG (data prefix なし) で返す
+    getImageBase64() {
+      const canvas = canvasRef.current;
+      if (!canvas || strokes.length === 0) return null;
+
+      // 書いた部分だけの画像を作成（白背景）
+      const exportCanvas = document.createElement('canvas');
+      exportCanvas.width = canvas.width;
+      exportCanvas.height = canvas.height;
+      const ctx = exportCanvas.getContext('2d');
+
+      // 白背景
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(0, 0, exportCanvas.width, exportCanvas.height);
+
+      // ストロークを描画
+      ctx.strokeStyle = '#000000';
+      ctx.lineWidth = 6;
+      ctx.lineCap = 'round';
+      ctx.lineJoin = 'round';
+      for (const stroke of strokes) {
+        if (stroke.length < 2) continue;
+        ctx.beginPath();
+        ctx.moveTo(stroke[0].x, stroke[0].y);
+        for (let i = 1; i < stroke.length; i++) {
+          ctx.lineTo(stroke[i].x, stroke[i].y);
+        }
+        ctx.stroke();
+      }
+
+      const dataUrl = exportCanvas.toDataURL('image/png');
+      return dataUrl.replace(/^data:image\/png;base64,/, '');
+    },
+    getStrokes() {
+      return strokes;
+    },
+  }));
 
   const getPos = useCallback((e) => {
     const canvas = canvasRef.current;
@@ -37,10 +81,14 @@ export default function KanjiCanvas({
     const ctx = canvas.getContext('2d');
     ctx.clearRect(0, 0, canvas.width, canvas.height);
 
-    // マス目
-    ctx.strokeStyle = '#e5e7eb';
+    // 白背景
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+    // マス目（十字の点線）
+    ctx.strokeStyle = '#d1d5db';
     ctx.lineWidth = 1;
-    ctx.setLineDash([5, 5]);
+    ctx.setLineDash([8, 8]);
     ctx.beginPath();
     ctx.moveTo(canvas.width / 2, 0);
     ctx.lineTo(canvas.width / 2, canvas.height);
@@ -50,39 +98,21 @@ export default function KanjiCanvas({
     ctx.setLineDash([]);
 
     // 外枠
-    ctx.strokeStyle = '#374151';
+    ctx.strokeStyle = '#9ca3af';
     ctx.lineWidth = 2;
     ctx.strokeRect(1, 1, canvas.width - 2, canvas.height - 2);
 
-    // ガイド表示
-    if (showGuide && guideStrokes) {
-      ctx.strokeStyle = 'rgba(200, 200, 200, 0.5)';
-      ctx.lineWidth = 8;
-      ctx.lineCap = 'round';
-      ctx.lineJoin = 'round';
-      const scale = canvas.width / 100;
-      for (const stroke of guideStrokes) {
-        if (stroke.points.length < 2) continue;
-        ctx.beginPath();
-        ctx.moveTo(stroke.points[0].x * scale, stroke.points[0].y * scale);
-        for (let i = 1; i < stroke.points.length; i++) {
-          ctx.lineTo(stroke.points[i].x * scale, stroke.points[i].y * scale);
-        }
-        ctx.stroke();
-      }
-    }
-
     // ユーザーのストローク
     ctx.strokeStyle = '#1f2937';
-    ctx.lineWidth = 4;
+    ctx.lineWidth = 6;
     ctx.lineCap = 'round';
     ctx.lineJoin = 'round';
     for (const stroke of strokes) {
-      if (stroke.points.length < 2) continue;
+      if (stroke.length < 2) continue;
       ctx.beginPath();
-      ctx.moveTo(stroke.points[0].x, stroke.points[0].y);
-      for (let i = 1; i < stroke.points.length; i++) {
-        ctx.lineTo(stroke.points[i].x, stroke.points[i].y);
+      ctx.moveTo(stroke[0].x, stroke[0].y);
+      for (let i = 1; i < stroke.length; i++) {
+        ctx.lineTo(stroke[i].x, stroke[i].y);
       }
       ctx.stroke();
     }
@@ -96,61 +126,59 @@ export default function KanjiCanvas({
       }
       ctx.stroke();
     }
-  }, [strokes, currentStroke, showGuide, guideStrokes]);
+  }, [strokes, currentStroke]);
 
   useEffect(() => {
     drawAll();
   }, [drawAll]);
 
+  useEffect(() => {
+    onDrawChange?.(strokes.length > 0);
+  }, [strokes.length, onDrawChange]);
+
   const handleStart = useCallback((e) => {
-    if (readOnly) return;
+    if (disabled) return;
     e.preventDefault();
     setIsDrawing(true);
     const pos = getPos(e);
     setCurrentStroke([pos]);
-  }, [getPos, readOnly]);
+  }, [getPos, disabled]);
 
   const handleMove = useCallback((e) => {
-    if (!isDrawing || readOnly) return;
+    if (!isDrawing || disabled) return;
     e.preventDefault();
     const pos = getPos(e);
     setCurrentStroke(prev => [...prev, pos]);
-  }, [isDrawing, getPos, readOnly]);
+  }, [isDrawing, getPos, disabled]);
 
   const handleEnd = useCallback((e) => {
-    if (!isDrawing || readOnly) return;
+    if (!isDrawing || disabled) return;
     e.preventDefault();
     setIsDrawing(false);
     if (currentStroke.length >= 2) {
-      setStrokes(prev => [...prev, { points: currentStroke }]);
+      setStrokes(prev => [...prev, currentStroke]);
     }
     setCurrentStroke([]);
-  }, [isDrawing, currentStroke, readOnly]);
+  }, [isDrawing, currentStroke, disabled]);
+
+  const undo = useCallback(() => {
+    setStrokes(prev => prev.slice(0, -1));
+  }, []);
 
   const clear = useCallback(() => {
     setStrokes([]);
     setCurrentStroke([]);
   }, []);
 
-  const undo = useCallback(() => {
-    setStrokes(prev => prev.slice(0, -1));
-  }, []);
-
-  const submit = useCallback(() => {
-    if (onStrokesComplete && strokes.length > 0) {
-      onStrokesComplete(strokes);
-    }
-  }, [strokes, onStrokesComplete]);
-
   return (
-    <div className="flex flex-col items-center gap-3">
-      <div className="relative">
+    <div className="flex flex-col items-center gap-2">
+      <div className="relative" style={{ touchAction: 'none' }}>
         <canvas
           ref={canvasRef}
-          width={width}
-          height={height}
-          className="bg-white rounded-lg shadow-md cursor-crosshair"
-          style={{ width: `${width}px`, height: `${height}px` }}
+          width={size}
+          height={size}
+          className="rounded-lg shadow-md cursor-crosshair"
+          style={{ width: `${size}px`, height: `${size}px`, touchAction: 'none' }}
           onMouseDown={handleStart}
           onMouseMove={handleMove}
           onMouseUp={handleEnd}
@@ -159,35 +187,27 @@ export default function KanjiCanvas({
           onTouchMove={handleMove}
           onTouchEnd={handleEnd}
         />
-        <div className="absolute top-2 right-2 text-xs text-gray-400">
-          {strokes.length}画
-        </div>
       </div>
-      {!readOnly && (
+      {!disabled && (
         <div className="flex gap-2">
           <button
             onClick={undo}
             disabled={strokes.length === 0}
-            className="px-4 py-2 bg-gray-200 hover:bg-gray-300 rounded text-sm disabled:opacity-50"
+            className="px-3 py-1.5 bg-gray-200 hover:bg-gray-300 rounded text-sm disabled:opacity-40"
           >
             1画もどす
           </button>
           <button
             onClick={clear}
             disabled={strokes.length === 0}
-            className="px-4 py-2 bg-gray-200 hover:bg-gray-300 rounded text-sm disabled:opacity-50"
+            className="px-3 py-1.5 bg-gray-200 hover:bg-gray-300 rounded text-sm disabled:opacity-40"
           >
             全部消す
-          </button>
-          <button
-            onClick={submit}
-            disabled={strokes.length === 0}
-            className="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded text-sm font-bold disabled:opacity-50"
-          >
-            判定する
           </button>
         </div>
       )}
     </div>
   );
-}
+});
+
+export default KanjiCanvas;

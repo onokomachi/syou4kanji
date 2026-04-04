@@ -1,4 +1,4 @@
-import { getBadgeLevel } from '../utils/strokeValidator';
+import { getBadgeLevel } from './ScoreDisplay';
 
 export default function RankingList({ rankings, currentUserId }) {
   if (!rankings || rankings.length === 0) {

@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react';
 import Layout from '../components/Layout';
 import { useAuth } from '../hooks/useAuth';
-import { getBadgeLevel } from '../utils/strokeValidator';
+import { getBadgeLevel } from '../components/ScoreDisplay';
 import { collection, getDocs } from 'firebase/firestore';
 import { db } from '../firebase';
 
@@ -13,9 +13,13 @@ export default function ProfilePage() {
   useEffect(() => {
     if (!user) return;
     const fetchProgress = async () => {
-      const snap = await getDocs(collection(db, 'users', user.uid, 'progress'));
-      const data = snap.docs.map(d => ({ kanji: d.id, ...d.data() }));
-      setProgress(data);
+      try {
+        const snap = await getDocs(collection(db, 'users', user.uid, 'progress'));
+        const data = snap.docs.map(d => ({ kanji: d.id, ...d.data() }));
+        setProgress(data);
+      } catch (e) {
+        console.error('Progress fetch error:', e);
+      }
       setLoading(false);
     };
     fetchProgress();
@@ -52,7 +56,7 @@ export default function ProfilePage() {
               className="inline-block px-3 py-1 rounded-full text-sm font-bold text-white"
               style={{ backgroundColor: badge.color }}
             >
-              {badge.label}
+              {badge.emoji} {badge.label}
             </span>
           </div>
         </div>
@@ -65,24 +69,9 @@ export default function ProfilePage() {
         </div>
 
         <div className="space-y-3">
-          <KanjiSection
-            title="マスターした漢字"
-            emoji="💮"
-            kanji={masteredKanji}
-            color="bg-pink-50"
-          />
-          <KanjiSection
-            title="もう少しの漢字"
-            emoji="🔺"
-            kanji={learningKanji}
-            color="bg-yellow-50"
-          />
-          <KanjiSection
-            title="練習が必要な漢字"
-            emoji="❌"
-            kanji={needsPractice}
-            color="bg-red-50"
-          />
+          <KanjiSection title="マスターした漢字" emoji="💮" kanji={masteredKanji} color="bg-pink-50" />
+          <KanjiSection title="もう少しの漢字" emoji="🔺" kanji={learningKanji} color="bg-yellow-50" />
+          <KanjiSection title="練習が必要な漢字" emoji="❌" kanji={needsPractice} color="bg-red-50" />
         </div>
       </div>
     </Layout>

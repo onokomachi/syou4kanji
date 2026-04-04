@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react';
 import Layout from '../../components/Layout';
 import { useStudentList } from '../../hooks/useFirestore';
-import { getBadgeLevel } from '../../utils/strokeValidator';
+import { getBadgeLevel } from '../../components/ScoreDisplay';
 import { collection, getDocs, doc, updateDoc } from 'firebase/firestore';
 import { db } from '../../firebase';
 
@@ -94,7 +94,7 @@ export default function StudentList() {
                       <td className="text-center px-4 py-2">{d.kanjiCount || 0}</td>
                       <td className="text-center px-4 py-2">
                         <span style={{ color: badge.color }} className="font-bold text-xs">
-                          {badge.label}
+                          {badge.emoji} {badge.label}
                         </span>
                       </td>
                       <td className="text-center px-4 py-2">
