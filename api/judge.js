@@ -1,8 +1,8 @@
 const GEMINI_API_KEY = process.env.GEMINI_API_KEY;
 
 const MODELS = [
-  'gemini-2.5-flash-preview-04-17',
-  'gemini-2.5-flash-lite-preview-06-17',
+  'gemini-2.5-flash',
+  'gemini-2.0-flash',
 ];
 
 const SYSTEM_PROMPT = `あなたは小学校の先生です。漢字テストの採点を行ってください。
@@ -115,6 +115,7 @@ export default async function handler(req, res) {
     return res.status(400).json({ error: 'questions and images arrays are required' });
   }
 
+  const errors = [];
   for (const model of MODELS) {
     try {
       const result = await callGemini(model, questions, images);
@@ -124,17 +125,20 @@ export default async function handler(req, res) {
         model,
       });
     } catch (e) {
+      const errMsg = `${model}: ${e.message}`;
+      errors.push(errMsg);
+      console.error(errMsg);
       if (e.message === 'RATE_LIMITED') {
         continue;
       }
-      console.error(`Error with ${model}:`, e.message);
       continue;
     }
   }
 
+  console.error('All models failed:', errors);
   return res.status(200).json({
     results: questions.map(() => ({ isCorrect: null, advice: 'しばらく待ってからもう一度ためしてね' })),
-    generalAdvice: 'サーバーが混んでいます。少し待ってからもう一度ためしてください。',
+    generalAdvice: `判定に失敗しました（${errors[0] || '不明なエラー'}）。少し待ってからもう一度ためしてください。`,
     model: 'none',
   });
 }
