@@ -4,6 +4,7 @@ const KanjiCanvas = forwardRef(function KanjiCanvas({
   size = 300,
   onDrawChange,
   disabled = false,
+  guideKanji = null, // なぞり書き用：背景に薄く表示する漢字
 }, ref) {
   const canvasRef = useRef(null);
   const [isDrawing, setIsDrawing] = useState(false);
@@ -102,6 +103,17 @@ const KanjiCanvas = forwardRef(function KanjiCanvas({
     ctx.lineWidth = 2;
     ctx.strokeRect(1, 1, canvas.width - 2, canvas.height - 2);
 
+    // なぞり書き用ガイド漢字（背景に薄く表示）
+    if (guideKanji) {
+      ctx.save();
+      ctx.fillStyle = 'rgba(180, 180, 180, 0.25)';
+      ctx.font = `bold ${Math.round(canvas.width * 0.75)}px serif`;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(guideKanji, canvas.width / 2, canvas.height / 2);
+      ctx.restore();
+    }
+
     // ユーザーのストローク
     ctx.strokeStyle = '#1f2937';
     ctx.lineWidth = 6;
@@ -126,7 +138,7 @@ const KanjiCanvas = forwardRef(function KanjiCanvas({
       }
       ctx.stroke();
     }
-  }, [strokes, currentStroke]);
+  }, [strokes, currentStroke, guideKanji]);
 
   useEffect(() => {
     drawAll();
