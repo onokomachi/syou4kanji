@@ -98,14 +98,16 @@ export function AuthProvider({ children }) {
     if (!user) {
       return { success: false, message: 'ログインが必要です' };
     }
+    // まずローカルで先生モードに切り替え（Firestore失敗時でも使える）
+    setUserDoc(prev => ({ ...prev, role: 'teacher' }));
+    // Firestoreにも保存を試みる（失敗しても先生モードは有効）
     try {
       const userRef = doc(db, 'users', user.uid);
-      await updateDoc(userRef, { role: 'teacher' });
-      setUserDoc(prev => ({ ...prev, role: 'teacher' }));
-      return { success: true, message: '先生モードに切り替えました！' };
+      await setDoc(userRef, { role: 'teacher' }, { merge: true });
     } catch (e) {
-      return { success: false, message: '切り替えに失敗しました: ' + e.message };
+      console.warn('Firestore role update failed (local mode still active):', e.message);
     }
+    return { success: true, message: '先生モードに切り替えました！' };
   }, [user]);
 
   const isTeacher = userDoc?.role === 'teacher';
