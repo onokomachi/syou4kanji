@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import Layout from '../../components/Layout';
-import { GRADE4_KANJI } from '../../data/kanjiVG';
+import { GRADE4_KANJI } from '../../data/kanjiData';
 import { useAuth } from '../../hooks/useAuth';
 import { useCurrentTest } from '../../hooks/useFirestore';
 import { doc, setDoc, deleteDoc, serverTimestamp } from 'firebase/firestore';
@@ -91,15 +91,15 @@ export default function TestDeployer() {
           <div className="flex flex-wrap gap-1">
             {GRADE4_KANJI.map(k => (
               <button
-                key={k.character}
-                onClick={() => toggleKanji(k.character)}
+                key={k.a}
+                onClick={() => toggleKanji(k.a)}
                 className={`w-11 h-11 flex items-center justify-center rounded border text-lg font-bold transition-all ${
-                  selected.has(k.character)
+                  selected.has(k.a)
                     ? 'bg-red-500 text-white border-red-600'
                     : 'bg-white text-gray-700 border-gray-200 hover:border-red-300'
                 }`}
               >
-                {k.character}
+                {k.a}
               </button>
             ))}
           </div>
