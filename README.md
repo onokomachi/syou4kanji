@@ -1,0 +1,1 @@
+# syou4kanji
