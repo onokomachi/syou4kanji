@@ -1,33 +1,56 @@
 import { useState, useEffect, useContext, createContext, useCallback } from 'react';
-import { onAuthStateChanged, signInWithPopup, signOut } from 'firebase/auth';
-import { doc, getDoc, setDoc, serverTimestamp } from 'firebase/firestore';
+import {
+  onAuthStateChanged, signInWithPopup, signInWithRedirect,
+  getRedirectResult, signOut
+} from 'firebase/auth';
+import { doc, getDoc, setDoc, updateDoc, serverTimestamp } from 'firebase/firestore';
 import { auth, googleProvider, db } from '../firebase';
 
 const AuthContext = createContext(null);
+
+const ADMIN_PASSCODE = '444325';
+
+async function ensureUserDoc(firebaseUser) {
+  const userRef = doc(db, 'users', firebaseUser.uid);
+  try {
+    const snap = await getDoc(userRef);
+    if (snap.exists()) {
+      return snap.data();
+    } else {
+      const newUserDoc = {
+        displayName: firebaseUser.displayName || '',
+        email: firebaseUser.email || '',
+        role: 'student',
+        createdAt: serverTimestamp(),
+      };
+      await setDoc(userRef, newUserDoc);
+      return { ...newUserDoc, createdAt: new Date() };
+    }
+  } catch (e) {
+    console.warn('Firestore access failed (security rules may need updating):', e.message);
+    return {
+      displayName: firebaseUser.displayName || '',
+      email: firebaseUser.email || '',
+      role: 'student',
+      createdAt: new Date(),
+    };
+  }
+}
 
 export function AuthProvider({ children }) {
   const [user, setUser] = useState(null);
   const [userDoc, setUserDoc] = useState(null);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState(null);
 
   useEffect(() => {
+    getRedirectResult(auth).catch(() => {});
+
     const unsubscribe = onAuthStateChanged(auth, async (firebaseUser) => {
       if (firebaseUser) {
         setUser(firebaseUser);
-        const userRef = doc(db, 'users', firebaseUser.uid);
-        const snap = await getDoc(userRef);
-        if (snap.exists()) {
-          setUserDoc(snap.data());
-        } else {
-          const newUserDoc = {
-            displayName: firebaseUser.displayName || '',
-            email: firebaseUser.email || '',
-            role: 'student',
-            createdAt: serverTimestamp(),
-          };
-          await setDoc(userRef, newUserDoc);
-          setUserDoc({ ...newUserDoc, createdAt: new Date() });
-        }
+        const userData = await ensureUserDoc(firebaseUser);
+        setUserDoc(userData);
       } else {
         setUser(null);
         setUserDoc(null);
@@ -38,17 +61,60 @@ export function AuthProvider({ children }) {
   }, []);
 
   const login = useCallback(async () => {
-    await signInWithPopup(auth, googleProvider);
+    setError(null);
+    try {
+      await signInWithPopup(auth, googleProvider);
+    } catch (e) {
+      if (e.code === 'auth/popup-blocked' || e.code === 'auth/popup-closed-by-user' ||
+          e.code === 'auth/cancelled-popup-request') {
+        try {
+          await signInWithRedirect(auth, googleProvider);
+        } catch (e2) {
+          setError('ログインに失敗しました: ' + e2.message);
+        }
+      } else {
+        setError('ログインに失敗しました: ' + (e.code || e.message));
+      }
+    }
+  }, []);
+
+  const loginWithRedirect = useCallback(async () => {
+    setError(null);
+    try {
+      await signInWithRedirect(auth, googleProvider);
+    } catch (e) {
+      setError('ログインに失敗しました: ' + (e.code || e.message));
+    }
   }, []);
 
   const logout = useCallback(async () => {
     await signOut(auth);
   }, []);
 
+  const becomeTeacher = useCallback(async (passcode) => {
+    if (passcode !== ADMIN_PASSCODE) {
+      return { success: false, message: 'パスコードが違います' };
+    }
+    if (!user) {
+      return { success: false, message: 'ログインが必要です' };
+    }
+    try {
+      const userRef = doc(db, 'users', user.uid);
+      await updateDoc(userRef, { role: 'teacher' });
+      setUserDoc(prev => ({ ...prev, role: 'teacher' }));
+      return { success: true, message: '先生モードに切り替えました！' };
+    } catch (e) {
+      return { success: false, message: '切り替えに失敗しました: ' + e.message };
+    }
+  }, [user]);
+
   const isTeacher = userDoc?.role === 'teacher';
 
   return (
-    <AuthContext.Provider value={{ user, userDoc, loading, login, logout, isTeacher }}>
+    <AuthContext.Provider value={{
+      user, userDoc, loading, error, login, loginWithRedirect,
+      logout, isTeacher, becomeTeacher
+    }}>
       {children}
     </AuthContext.Provider>
   );
