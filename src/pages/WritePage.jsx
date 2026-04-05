@@ -171,9 +171,8 @@ export default function WritePage() {
                   </svg>
                 </button>
 
-                {/* キャンバス（展開時） */}
-                {isActive && (
-                  <div className="px-4 pb-4 border-t bg-gray-50">
+                {/* キャンバス（常にマウント、非アクティブ時は非表示） */}
+                <div className={isActive ? 'px-4 pb-4 border-t bg-gray-50' : 'hidden'}>
                     <div className="text-center py-2">
                       <span className="text-xs text-gray-500">
                         「<span className="font-bold text-gray-800 text-base">{q.q}</span>」を漢字で書こう
@@ -186,8 +185,7 @@ export default function WritePage() {
                         onDrawChange={(has) => setHasDrawn(prev => ({ ...prev, [i]: has }))}
                       />
                     </div>
-                  </div>
-                )}
+                </div>
               </div>
             );
           })}

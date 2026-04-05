@@ -156,8 +156,7 @@ export default function TracePage() {
                   </svg>
                 </button>
 
-                {isActive && (
-                  <div className="px-4 pb-4 border-t bg-gray-50">
+                <div className={isActive ? 'px-4 pb-4 border-t bg-gray-50' : 'hidden'}>
                     <div className="text-center py-2">
                       <span className="text-xs text-gray-500">
                         うすい字の上をていねいになぞろう
@@ -171,8 +170,7 @@ export default function TracePage() {
                         onDrawChange={(has) => setHasDrawn(prev => ({ ...prev, [i]: has }))}
                       />
                     </div>
-                  </div>
-                )}
+                </div>
               </div>
             );
           })}

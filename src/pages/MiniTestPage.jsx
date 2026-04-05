@@ -201,8 +201,7 @@ export default function MiniTestPage() {
                   </svg>
                 </button>
 
-                {isActive && (
-                  <div className="px-4 pb-4 border-t bg-gray-50">
+                <div className={isActive ? 'px-4 pb-4 border-t bg-gray-50' : 'hidden'}>
                     <div className="text-center py-2">
                       <span className="text-xs text-gray-500">
                         「<span className="font-bold text-gray-800 text-base">{q.q}</span>」を漢字で書こう
@@ -215,8 +214,7 @@ export default function MiniTestPage() {
                         onDrawChange={(has) => setHasDrawn(prev => ({ ...prev, [i]: has }))}
                       />
                     </div>
-                  </div>
-                )}
+                </div>
               </div>
             );
           })}
