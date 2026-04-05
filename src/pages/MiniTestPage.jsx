@@ -3,6 +3,7 @@ import Layout from '../components/Layout';
 import KanjiCanvas from '../components/KanjiCanvas';
 import ScoreDisplay from '../components/ScoreDisplay';
 import { getKanjiByChar } from '../data/kanjiData';
+import { getStrokeCount } from '../data/strokeCounts';
 import { useCurrentTest, useProgress } from '../hooks/useFirestore';
 import { useAuth } from '../hooks/useAuth';
 import { doc, setDoc, serverTimestamp } from 'firebase/firestore';
@@ -21,6 +22,7 @@ export default function MiniTestPage() {
   const [judging, setJudging] = useState(false);
   const [results, setResults] = useState(null);
   const [generalAdvice, setGeneralAdvice] = useState('');
+  const [savedImages, setSavedImages] = useState([]);
   const canvasRefs = useRef([]);
 
   const kanjiList = currentTest?.kanji || [];
@@ -35,6 +37,7 @@ export default function MiniTestPage() {
     setHasDrawn({});
     setResults(null);
     setGeneralAdvice('');
+    setSavedImages([]);
     canvasRefs.current = questions.map(() => createRef());
   };
 
@@ -45,11 +48,20 @@ export default function MiniTestPage() {
     const questionTexts = questions.map(q => q.a);
     const images = canvasRefs.current.map(ref => ref.current?.getImageBase64() || null);
 
+    setSavedImages([...images]);
+    try {
+      localStorage.setItem('lastTestImages', JSON.stringify(images));
+    } catch (e) { /* ignore */ }
+
     try {
       const res = await fetch(API_URL, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ questions: questionTexts, images }),
+        body: JSON.stringify({
+          questions: questionTexts,
+          images,
+          strokeCounts: questionTexts.map(q => getStrokeCount(q)),
+        }),
       });
 
       if (!res.ok) throw new Error(`Server error: ${res.status}`);
@@ -135,6 +147,7 @@ export default function MiniTestPage() {
           <ScoreDisplay
             results={results}
             questions={questions}
+            images={savedImages}
             generalAdvice={generalAdvice}
           />
         </div>
