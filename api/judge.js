@@ -5,29 +5,39 @@ const MODELS = [
   'gemini-2.0-flash',
 ];
 
-const SYSTEM_PROMPT = `あなたは小学校の先生です。漢字テストの採点を行ってください。
-【重要】字の美しさやバランスは一切問わず、「漢字として正しいか」のみを判定してください。
+const SYSTEM_PROMPT = `あなたは厳格な小学校の漢字テスト採点者です。
+字の美しさやバランスは問いませんが、「漢字として正しいかどうか」は厳密に判定してください。
 
-【正解にする条件】
-- 漢字の構造（構成要素）が正しく、全ての画が書かれている。
-- 多少のバランスの悪さ、線の長さの不揃いは正解とする。
+【厳密に不正解にすべきケース】
+1. 画数の過不足：正しい画数より線が多い、または少ない場合は必ず不正解。
+   例：「未」(5画)に6画目がある→不正解、「末」と「未」の横棒の長さが逆→不正解
+2. 誤字：お題と異なる漢字になっている場合。似ている別の字も不正解。
+   例：「失」と書くべきところに「矢」→不正解
+3. 部首や構成要素の欠落・追加：へんやつくりの一部が抜けている、余分な要素がある。
+4. 突き抜けミス：突き抜けるべきでない線が突き抜けている、突き抜けるべき線が止まっている。
+5. 未回答：白紙や判読不能な落書き。
 
-【不正解にする条件】
-1. 誤字：別の漢字になっている。
-2. 脱字：画が足りない。
-3. 突き抜けミス：構造上突き抜けてはいけない線が明確に突き抜けている。
-4. 離れすぎ：部首が別々の字に見えるほど離れている。
-5. 未回答：何も書かれていない白紙。
+【正解にしてよいケース】
+- 画数・構造が正しく、全ての構成要素が揃っている。
+- バランスが悪い、線が曲がっている、サイズが不揃い→正解。
+- 線同士が少し離れている程度→正解（ただし部首が分離するほどは不正解）。
 
-小学4年生の手書きであることを考慮し、多少の歪みは許容してください。
+【重要】迷ったら不正解にしてください。テストなので甘い採点は児童のためになりません。
+画数が正しいかどうかを特に注意深く確認してください。
 
-【出力】JSON形式のみ。JSON以外のテキストは出力しないでください。`;
+【出力】JSON形式のみ。不正解の場合、adviceに「正しくは○画です」「△の部分が足りません」など具体的な指摘をしてください。`;
 
-async function callGemini(model, questions, images) {
+async function callGemini(model, questions, images, strokeCounts) {
   const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${GEMINI_API_KEY}`;
 
+  // strokeCounts が渡されていれば画数情報も付与
+  const questionInfo = questions.map((q, i) => {
+    const sc = strokeCounts?.[i];
+    return sc ? `${i + 1}:「${q}」(${sc}画)` : `${i + 1}:「${q}」`;
+  }).join(', ');
+
   const parts = [
-    { text: `以下の${questions.length}問の漢字テストを採点してください。\nお題: ${questions.map((q, i) => `${i + 1}:${q}`).join(', ')}` },
+    { text: `以下の${questions.length}問の漢字テストを採点してください。各画像が各問題の回答です。\nお題: ${questionInfo}` },
   ];
 
   for (let i = 0; i < images.length; i++) {
@@ -109,7 +119,7 @@ export default async function handler(req, res) {
     return res.status(500).json({ error: 'GEMINI_API_KEY not configured' });
   }
 
-  const { questions, images } = req.body;
+  const { questions, images, strokeCounts } = req.body;
 
   if (!questions || !images || !Array.isArray(questions)) {
     return res.status(400).json({ error: 'questions and images arrays are required' });
@@ -118,7 +128,7 @@ export default async function handler(req, res) {
   const errors = [];
   for (const model of MODELS) {
     try {
-      const result = await callGemini(model, questions, images);
+      const result = await callGemini(model, questions, images, strokeCounts);
       return res.status(200).json({
         results: result.results || [],
         generalAdvice: result.generalAdvice || '',

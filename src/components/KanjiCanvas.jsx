@@ -37,7 +37,7 @@ const KanjiCanvas = forwardRef(function KanjiCanvas({
 
       // ストロークを描画
       ctx.strokeStyle = '#000000';
-      ctx.lineWidth = 6;
+      ctx.lineWidth = 10;
       ctx.lineCap = 'round';
       ctx.lineJoin = 'round';
       for (const stroke of strokes) {
@@ -116,7 +116,7 @@ const KanjiCanvas = forwardRef(function KanjiCanvas({
 
     // ユーザーのストローク
     ctx.strokeStyle = '#1f2937';
-    ctx.lineWidth = 6;
+    ctx.lineWidth = 10;
     ctx.lineCap = 'round';
     ctx.lineJoin = 'round';
     for (const stroke of strokes) {

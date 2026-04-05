@@ -3,6 +3,7 @@ import Layout from '../components/Layout';
 import KanjiCanvas from '../components/KanjiCanvas';
 import ScoreDisplay from '../components/ScoreDisplay';
 import { GRADE4_KANJI, getRandomQuestions } from '../data/kanjiData';
+import { getStrokeCount } from '../data/strokeCounts';
 import { useConfig, useProgress } from '../hooks/useFirestore';
 
 const API_URL = '/api/judge';
@@ -18,6 +19,7 @@ export default function TracePage() {
   const [judging, setJudging] = useState(false);
   const [results, setResults] = useState(null);
   const [generalAdvice, setGeneralAdvice] = useState('');
+  const [savedImages, setSavedImages] = useState([]);
   const canvasRefs = useRef([]);
 
   const startQuiz = () => {
@@ -27,6 +29,7 @@ export default function TracePage() {
     setHasDrawn({});
     setResults(null);
     setGeneralAdvice('');
+    setSavedImages([]);
     canvasRefs.current = qs.map(() => createRef());
   };
 
@@ -37,11 +40,20 @@ export default function TracePage() {
     const questionTexts = questions.map(q => q.a);
     const images = canvasRefs.current.map(ref => ref.current?.getImageBase64() || null);
 
+    setSavedImages([...images]);
+    try {
+      localStorage.setItem('lastTraceImages', JSON.stringify(images));
+    } catch (e) { /* ignore */ }
+
     try {
       const res = await fetch(API_URL, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ questions: questionTexts, images }),
+        body: JSON.stringify({
+          questions: questionTexts,
+          images,
+          strokeCounts: questionTexts.map(q => getStrokeCount(q)),
+        }),
       });
 
       if (!res.ok) throw new Error(`Server error: ${res.status}`);
@@ -110,6 +122,7 @@ export default function TracePage() {
           <ScoreDisplay
             results={results}
             questions={questions}
+            images={savedImages}
             generalAdvice={generalAdvice}
             onRetry={startQuiz}
           />
